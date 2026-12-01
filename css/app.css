@@ -3,7 +3,7 @@
   --amber:#FFB703; --amber2:#e0a400; --ink:#e8eefb; --ink-dim:#9db3d6;
   --ok:#34d399; --warn:#fbbf24; --fail:#f87171; --line:#22375f;
 }
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;scrollbar-color:#2a4476 transparent}
 html,body{height:100%;font:13px/1.45 system-ui,"Segoe UI",Arial,sans-serif;background:var(--navy);color:var(--ink);overflow:hidden}
 body{display:flex;flex-direction:column;height:100dvh}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#2a4476;border-radius:4px}::-webkit-scrollbar-track{background:transparent}
