@@ -107,3 +107,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   #view-hint,#coord{display:none}
   table.res{display:block;overflow-x:auto}
 }
+
+#tool-panel h3{cursor:pointer}
+#tool-panel h3:after{content:' \25BE';color:var(--ink-dim);font-size:11px}
+#tool-panel.collapsed h3:after{content:' \25B8 (tap to edit inputs)'}
+#tool-panel.collapsed>:not(h3){display:none}
