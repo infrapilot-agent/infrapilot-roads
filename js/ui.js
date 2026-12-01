@@ -20,7 +20,11 @@ var TABS=[
   {id:'pavement',name:'12 Pavement'},
   {id:'safety',name:'13 Safety'},
   {id:'sight',name:'14 Sight distance'},
-  {id:'compare',name:'15 Compare'}
+  {id:'compare',name:'15 Compare'},
+  {id:'hydro',name:'16 Hydrology & culverts'},
+  {id:'bridge',name:'17 Bridges & walls'},
+  {id:'traffic',name:'18 Traffic & intersections'},
+  {id:'estimate',name:'19 Cost estimate'}
 ];
 
 UI.buildRibbon=function(){
@@ -54,7 +58,7 @@ UI.showTab=function(tabId){
 /* inputs spec: [{key,label,type:'number'|'select'|'text'|'checkbox'|'alignments'|'profiles'|'surfaces'|'featureLines'|'corridors'|'file',...}] */
 UI.openTool=function(tool){
   var p=document.getElementById('tool-panel');
-  p.innerHTML='<h3>'+tool.id+' · '+tool.name+'</h3><div class="tdesc">'+tool.desc+'</div>';p.classList.remove('collapsed');
+  p.innerHTML='<h3>'+tool.id+' · '+tool.name+'</h3><div class="tdesc">'+tool.desc+'</div>';p.classList.remove('collapsed');p.querySelector('h3').onclick=function(){p.classList.toggle('collapsed');};
   var form=document.createElement('div');
   var ctrls={};
   (tool.inputs||[]).forEach(function(inp){
@@ -67,6 +71,7 @@ UI.openTool=function(tool){
       if(inp.allowEmpty){var o0=document.createElement('option');o0.value='';o0.textContent='(none)';el.appendChild(o0);}
       opts.forEach(function(o){var op=document.createElement('option');op.value=o.value;op.textContent=o.label;el.appendChild(op);});
       if(inp.multi)el.multiple=true;
+      if(inp.value!=null&&!inp.multi)el.value=inp.value;
     }else if(inp.type==='checkbox'){el=document.createElement('input');el.type='checkbox';if(inp.value)el.checked=true;}
     else if(inp.type==='textarea'){el=document.createElement('textarea');el.rows=5;if(inp.value)el.value=inp.value;if(inp.ph)el.placeholder=inp.ph;}
     else if(inp.type==='file'){el=document.createElement('button');el.textContent=inp.label2||'Choose file';el._file=null;
@@ -84,7 +89,7 @@ UI.openTool=function(tool){
     try{
       var res=await tool.run(vals,IPR.app.project);
       res.toolId=tool.id;res.title=tool.id+' · '+tool.name;
-      UI.showResult(res);UI.status(tool.id+' done.');if(window.matchMedia('(max-width:820px)').matches){document.getElementById('results-panel').scrollIntoView({behavior:'smooth',block:'start'});}
+      UI.showResult(res);UI.status(tool.id+' done.');p.classList.add('collapsed');if(window.matchMedia('(max-width:820px)').matches){document.getElementById('results-panel').scrollIntoView({behavior:'smooth',block:'start'});}
       IPR.view2d.redraw();
     }catch(e){console.error(e);UI.status(tool.id+' error: '+e.message);alert(tool.id+' failed: '+e.message);}
   };
