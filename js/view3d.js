@@ -16,7 +16,7 @@ function init3d(){
   var host=document.getElementById('cv-3d');
   scene=new THREE.Scene();scene.background=new THREE.Color(0x081426);
   camera=new THREE.PerspectiveCamera(55,host.clientWidth/Math.max(1,host.clientHeight),0.1,100000);
-  renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
   renderer.setSize(host.clientWidth,host.clientHeight);
   host.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0xffffff,0.75));
@@ -32,6 +32,19 @@ function init3d(){
   });
   window.addEventListener('mouseup',function(){orbit.drag=null;});
   el.addEventListener('wheel',function(e){e.preventDefault();orbit.r=IPR.clamp(orbit.r*(e.deltaY<0?0.9:1.1),10,50000);place();},{passive:false});
+  var tp=null;
+  function td(t){var dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.sqrt(dx*dx+dy*dy);}
+  el.style.touchAction='none';
+  el.addEventListener('touchstart',function(e){e.preventDefault();
+    if(e.touches.length===1)tp={x:e.touches[0].clientX,y:e.touches[0].clientY,d:0};
+    else if(e.touches.length===2)tp={d:td(e.touches),x:(e.touches[0].clientX+e.touches[1].clientX)/2,y:(e.touches[0].clientY+e.touches[1].clientY)/2};
+  },{passive:false});
+  el.addEventListener('touchmove',function(e){
+    if(!tp)return;e.preventDefault();
+    if(e.touches.length===1&&!tp.d){orbit.theta-=(e.touches[0].clientX-tp.x)*0.008;orbit.phi=IPR.clamp(orbit.phi-(e.touches[0].clientY-tp.y)*0.008,0.15,1.5);tp.x=e.touches[0].clientX;tp.y=e.touches[0].clientY;place();}
+    else if(e.touches.length===2){var d=td(e.touches);if(tp.d){orbit.r=IPR.clamp(orbit.r*tp.d/d,10,50000);place();}tp.d=d;}
+  },{passive:false});
+  el.addEventListener('touchend',function(){tp=null;});
   window.addEventListener('resize',function(){
     var h2=document.getElementById('cv-3d');
     camera.aspect=h2.clientWidth/Math.max(1,h2.clientHeight);camera.updateProjectionMatrix();
