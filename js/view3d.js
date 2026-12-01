@@ -8,7 +8,7 @@ V.setExaggeration=function(v){vex=v;V.redraw();};
 V.show=function(){
   if(renderer){V.redraw();return;}
   if(typeof THREE==='undefined'){
-    Promise.all(['js/vendor_three_0','js/vendor_three_1','js/vendor_three_2','js/vendor_three_3','js/vendor_three_4','js/vendor_three_5','js/vendor_three_6'].map(function(u){return fetch(u).then(function(r){return r.text();});})).then(function(a){
+    Promise.all(['js/vendor_three_0','js/vendor_three_1','js/vendor_three_2','js/vendor_three_3','js/vendor_three_4','js/vendor_three_5','js/vendor_three_6'].map(function(u){return fetch(u).then(function(r){return r.text().then(function(x){return x.slice(0,-1);});});})).then(function(a){
       var s=document.createElement('script');s.text=a.join('');document.head.appendChild(s);init3d();V.redraw();});
   }else init3d();
 };
