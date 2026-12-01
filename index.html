@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InfraPilot Roads</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="topbar">
+  <div id="brand"><span class="brand-mark"></span><span class="brand-name">InfraPilot <b>Roads</b></span></div>
+  <div id="project-bar">
+    <span id="proj-name">Untitled project</span>
+    <select id="std-select" title="Design standard"></select>
+    <button id="btn-new" title="New project">New</button>
+    <button id="btn-open" title="Open project (.iproads / .json)">Open</button>
+    <button id="btn-save" title="Save project file">Save</button>
+    <button id="btn-import" title="Import LandXML / DXF / points">Import</button>
+    <button id="btn-export" title="Export to Civil 3D (LandXML / DXF)">Export</button>
+  </div>
+</header>
+<nav id="ribbon"></nav>
+<main>
+  <section id="workspace">
+    <div id="view-tabs">
+      <button data-view="plan" class="active">Plan</button>
+      <button data-view="profile">Profile</button>
+      <button data-view="section">Cross section</button>
+      <button data-view="view3d">3D</button>
+      <span id="view-hint"></span>
+    </div>
+    <div id="view-host">
+      <canvas id="cv-plan"></canvas>
+      <canvas id="cv-profile" class="hidden"></canvas>
+      <canvas id="cv-section" class="hidden"></canvas>
+      <div id="cv-3d" class="hidden"></div>
+    </div>
+  </section>
+  <aside id="side">
+    <div id="tool-panel"><div class="empty-hint">Pick a tool from the ribbon.</div></div>
+    <div id="results-panel">
+      <div id="results-head"><span>Results</span><span id="results-count"></span><button id="btn-report" title="Build the always-on report">Report</button></div>
+      <div id="results-body"><div class="empty-hint">Tool results land here.</div></div>
+    </div>
+  </aside>
+</main>
+<footer id="statusbar"><span id="status">Ready.</span><span id="coord"></span></footer>
+<script src="js/core.js"></script>
+<script src="js/geom.js"></script>
+<script src="js/standards.js"></script>
+<script src="js/io.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/view2d.js"></script>
+<script src="js/view3d.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/tools_planning.js"></script>
+<script src="js/tools_alignment.js"></script>
+<script src="js/tools_profile.js"></script>
+<script src="js/tools_super.js"></script>
+<script src="js/tools_corridor.js"></script>
+<script src="js/tools_drainage.js"></script>
+<script src="js/tools_safety.js"></script>
+<script src="js/tools_compare.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
