@@ -27,13 +27,15 @@ UI.buildRibbon=function(){
   var nav=document.getElementById('ribbon');
   nav.innerHTML='';
   var body=document.createElement('div');body.className='ribbon-body';body.id='ribbon-body';
+  var tabs=document.createElement('div');tabs.id='ribbon-tabs';nav.appendChild(tabs);
   TABS.forEach(function(t,i){
     var b=document.createElement('div');b.className='ribbon-tab'+(i===0?' active':'');b.textContent=t.name;
     b.onclick=function(){
       nav.querySelectorAll('.ribbon-tab').forEach(function(x){x.classList.remove('active');});
       b.classList.add('active');UI.showTab(t.id);
+      if(b.scrollIntoView)b.scrollIntoView({inline:'center',block:'nearest'});
     };
-    nav.appendChild(b);
+    tabs.appendChild(b);
   });
   nav.appendChild(body);
   UI.showTab(TABS[0].id);
@@ -43,7 +45,7 @@ UI.showTab=function(tabId){
   UI.tools.filter(function(t){return t.tab===tabId;}).forEach(function(t){
     var b=document.createElement('button');b.className='tool-btn';
     b.innerHTML='<span class="tid">'+t.id+'</span><span class="tname">'+t.name+'</span>'+(t.beta?'<span class="beta">BETA</span>':'');
-    b.onclick=function(){UI.openTool(t);};
+    b.onclick=function(){UI.openTool(t);document.querySelectorAll('.tool-btn').forEach(function(x){x.classList.remove('sel');});b.classList.add('sel');document.body.classList.add('tool-open');};
     body.appendChild(b);
   });
 };
@@ -52,7 +54,7 @@ UI.showTab=function(tabId){
 /* inputs spec: [{key,label,type:'number'|'select'|'text'|'checkbox'|'alignments'|'profiles'|'surfaces'|'featureLines'|'corridors'|'file',...}] */
 UI.openTool=function(tool){
   var p=document.getElementById('tool-panel');
-  p.innerHTML='<h3>'+tool.id+' · '+tool.name+'</h3><div class="tdesc">'+tool.desc+'</div>';
+  p.innerHTML='<h3>'+tool.id+' · '+tool.name+'</h3><div class="tdesc">'+tool.desc+'</div>';p.classList.remove('collapsed');
   var form=document.createElement('div');
   var ctrls={};
   (tool.inputs||[]).forEach(function(inp){
@@ -82,7 +84,7 @@ UI.openTool=function(tool){
     try{
       var res=await tool.run(vals,IPR.app.project);
       res.toolId=tool.id;res.title=tool.id+' · '+tool.name;
-      UI.showResult(res);UI.status(tool.id+' done.');
+      UI.showResult(res);UI.status(tool.id+' done.');if(window.matchMedia('(max-width:820px)').matches){document.getElementById('results-panel').scrollIntoView({behavior:'smooth',block:'start'});}
       IPR.view2d.redraw();
     }catch(e){console.error(e);UI.status(tool.id+' error: '+e.message);alert(tool.id+' failed: '+e.message);}
   };
