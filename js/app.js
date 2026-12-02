@@ -34,6 +34,7 @@ window.addEventListener('DOMContentLoaded',function(){
   document.getElementById('btn-new').onclick=function(){
     if(!confirm('Start a new empty project? Unsaved work is lost.'))return;
     app.project=IPR.newProject();app.results=[];app._geo={};app._pf={};
+    if(IPR.draw){IPR.draw.setMode('pan');IPR.draw.clearHistory();IPR.draw.hidePanels();}
     IPR.view2d.overlays.length=0;sel.value=app.project.standard;setProjName();
     IPR.view2d.redraw();IPR.ui.status('New project.');
     document.getElementById('results-body').innerHTML='<div class="empty-hint">Tool results land here.</div>';
@@ -45,6 +46,7 @@ window.addEventListener('DOMContentLoaded',function(){
       IPR.readText(fs[0]).then(function(txt){
         app.project=Object.assign(IPR.newProject(),JSON.parse(txt));
         app._geo={};app._pf={};IPR.view2d.overlays.length=0;
+        if(IPR.draw){IPR.draw.setMode('pan');IPR.draw.clearHistory();IPR.draw.hidePanels();}
         sel.value=app.project.standard;setProjName();IPR.view2d.fit();IPR.view2d.redraw();
         IPR.ui.status('Opened '+app.project.name);refreshToolPanel();
       });
@@ -150,10 +152,14 @@ window.addEventListener('DOMContentLoaded',function(){
   /* sample starter content: one demo road so every tool is usable immediately */
   seedDemo();
   IPR.ui.buildRibbon();
+  IPR.draw.buildBar();IPR.draw.initPlan();IPR.draw.initProfile();
   IPR.view2d.init();
   setProjName();
   IPR.view2d.fit();IPR.view2d.redraw();
-  IPR.ui.status('Ready. Import a LandXML export from Civil 3D, or try the demo road.');
+  IPR.ui.status('Ready. Draw a road with the Draw road button, or open the guide from the ? button.');
+  var bg=document.getElementById('btn-guide');if(bg)bg.onclick=function(){IPR.ui.showGuide();};
+  var noGuide='';try{noGuide=localStorage.getItem('infrapilot.noguide');}catch(e){}
+  if(!noGuide)IPR.ui.showGuide();
 });
 
 function seedDemo(){
