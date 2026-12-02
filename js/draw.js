@@ -92,10 +92,10 @@ function activeProfile(){
 
 /* ================= placed objects ================= */
 var OBJ_DEF={
-  culvert:{label:'Culvert',color:'#34d399'},
-  bridge:{label:'Bridge',color:'#f87171'},
-  intersection:{label:'Intersection',color:'#fbbf24'},
-  roundabout:{label:'Roundabout',color:'#c084fc'}
+  culvert:{label:'Culvert',color:'#34d399',snap:true},
+  bridge:{label:'Bridge',color:'#f87171',snap:true},
+  intersection:{label:'Intersection',color:'#fbbf24',snap:false},
+  roundabout:{label:'Roundabout',color:'#c084fc',snap:false}
 };
 D.objDef=OBJ_DEF;
 
@@ -119,6 +119,52 @@ function nearestAlignment(wx,wy,maxPx){
   });
   return best;
 }
+
+/* ================= real geometry for placed junction objects ================= */
+function regenObjGeometry(obj){
+  var p=P();
+  p.featureLines=p.featureLines.filter(function(fl){return fl.ownerId!==obj.id;});
+  if(obj.type==='roundabout'){
+    var R=(obj.icd||40)/2,Ri=R-(obj.circW||8),ring=[],ri=[];
+    for(var a=0;a<=40;a++){var t=a/40*2*Math.PI;
+      ring.push({x:obj.x+Math.cos(t)*R,y:obj.y+Math.sin(t)*R,z:0});
+      ri.push({x:obj.x+Math.cos(t)*Ri,y:obj.y+Math.sin(t)*Ri,z:0});}
+    p.featureLines.push({id:IPR.uid('fl'),name:(obj.name||'Roundabout')+' outer edge',layer:'RAB',pts:ring,ownerId:obj.id});
+    p.featureLines.push({id:IPR.uid('fl'),name:(obj.name||'Roundabout')+' central island',layer:'RAB',pts:ri,ownerId:obj.id});
+  }
+  if(obj.type==='intersection'){
+    var R=obj.cornerR||12,pts=[];
+    var als=P().alignments;
+    for(var i=0;i<als.length;i++)for(var j=i+1;j<als.length;j++){
+      var ints=IPR._findIntersections(IPR.app.geoCache(als[i]),IPR.app.geoCache(als[j]));
+      ints.forEach(function(pt){
+        if(Math.hypot(pt.x-obj.x,pt.y-obj.y)>100)return;
+        var dA=IPR.geom.pointAt(IPR.app.geoCache(als[i]),IPR.geom.nearestSta(IPR.app.geoCache(als[i]),pt.x,pt.y).sta).dir;
+        var dB=IPR.geom.pointAt(IPR.app.geoCache(als[j]),IPR.geom.nearestSta(IPR.app.geoCache(als[j]),pt.x,pt.y).sta).dir;
+        [[dA,dB],[dA,dB+Math.PI],[dA+Math.PI,dB],[dA+Math.PI,dB+Math.PI]].forEach(function(pair){
+          var u1={x:Math.cos(pair[0]),y:Math.sin(pair[0])},u2={x:Math.cos(pair[1]),y:Math.sin(pair[1])};
+          var cosA=IPR.clamp(u1.x*u2.x+u1.y*u2.y,-1,1);
+          var half=Math.acos(cosA)/2;
+          if(half<0.12||Math.abs(half-Math.PI/2)<0.001&&half<0.12)return;
+          var d=R/Math.tan(half);
+          var p1={x:pt.x+u1.x*d,y:pt.y+u1.y*d},p2={x:pt.x+u2.x*d,y:pt.y+u2.y*d};
+          var bis={x:u1.x+u2.x,y:u1.y+u2.y};var bl=Math.hypot(bis.x,bis.y);if(bl<1e-6)return;
+          bis.x/=bl;bis.y/=bl;
+          var c={x:pt.x+bis.x*(R/Math.sin(half)),y:pt.y+bis.y*(R/Math.sin(half))};
+          var a1=Math.atan2(p1.y-c.y,p1.x-c.x),a2=Math.atan2(p2.y-c.y,p2.x-c.x);
+          var da=a2-a1;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+          var arc=[];
+          for(var k=0;k<=8;k++){var t=a1+da*k/8;arc.push({x:c.x+Math.cos(t)*R,y:c.y+Math.sin(t)*R,z:0});}
+          pts.push(arc);
+        });
+      });
+    }
+    pts.forEach(function(arc,qi){
+      p.featureLines.push({id:IPR.uid('fl'),name:(obj.name||'Junction')+' corner '+(qi+1)+' R'+R,layer:'JUNCTION',pts:arc,ownerId:obj.id});
+    });
+  }
+}
+D.regenObjGeometry=regenObjGeometry;
 
 /* ================= hit testing (plan) ================= */
 function planWorld(e){
@@ -146,13 +192,17 @@ function hitMid(wx,wy){
   }
   return best;
 }
+function objPos(o){
+  if(o.x!=null)return {x:o.x,y:o.y};
+  var al=IPR.byId(P().alignments,o.alignmentId);if(!al)return null;
+  var geo=IPR.app.geoCache(al);if(!geo.length)return null;
+  return IPR.geom.staOff(geo,o.sta,o.offset||0);
+}
 function hitObj(wx,wy){
   var scale=IPR.view2d.scale(),best=null,bd=14/scale;
   objects().forEach(function(o){
-    var al=IPR.byId(P().alignments,o.alignmentId);if(!al)return;
-    var geo=IPR.app.geoCache(al);var q=IPR.geom.pointAt(geo,o.sta);if(!q)return;
-    var off=IPR.geom.staOff(geo,o.sta,o.offset||0);
-    var d=Math.hypot(off.x-wx,off.y-wy);if(d<bd){bd=d;best=o;}
+    var q=objPos(o);if(!q)return;
+    var d=Math.hypot(q.x-wx,q.y-wy);if(d<bd){bd=d;best=o;}
   });
   return best;
 }
@@ -171,12 +221,12 @@ D.initPlan=function(){
       var h=hitPI(w.x,w.y);
       if(h){dragging={kind:'pi',al:h.al,idx:h.idx};D._draggingHandle=true;_dragBase=snapshot();D.selAlign=h.al.id;D.selPI=h.idx;showPiPanel(h.al,h.idx,e.clientX,e.clientY);e.stopImmediatePropagation();e.preventDefault();return;}
       var o=hitObj(w.x,w.y);
-      if(o){dragging={kind:'obj',obj:o};D._draggingHandle=true;_dragBase=snapshot();D.selObj=o.id;showObjPanel(o,e.clientX,e.clientY);e.stopImmediatePropagation();e.preventDefault();return;}
+      if(o){dragging={kind:'obj',obj:o};D._lastDragObj=o;D._draggingHandle=true;_dragBase=snapshot();D.selObj=o.id;showObjPanel(o,e.clientX,e.clientY);e.stopImmediatePropagation();e.preventDefault();return;}
       hidePanels();D.selObj=null;D.selPI=-1;IPR.view2d.redraw();
     }
     if(D.mode==='place'){
       var o2=hitObj(w.x,w.y);
-      if(o2){dragging={kind:'obj',obj:o2};D._draggingHandle=true;_dragBase=snapshot();D.selObj=o2.id;showObjPanel(o2,e.clientX,e.clientY);e.stopImmediatePropagation();e.preventDefault();return;}
+      if(o2){dragging={kind:'obj',obj:o2};D._lastDragObj=o2;D._draggingHandle=true;_dragBase=snapshot();D.selObj=o2.id;showObjPanel(o2,e.clientX,e.clientY);e.stopImmediatePropagation();e.preventDefault();return;}
     }
   },true);
 
@@ -188,8 +238,12 @@ D.initPlan=function(){
         var pi=dragging.al.pis[dragging.idx];var s=snapPt({x:w.x,y:w.y});
         pi.x=s.x;pi.y=s.y;IPR.app.bumpCache(dragging.al);IPR.view2d.redraw();
       }else if(dragging.kind==='obj'){
-        var na=nearestAlignment(w.x,w.y,1e9);
-        if(na){dragging.obj.alignmentId=na.al.id;dragging.obj.sta=IPR.clamp(na.sta,0,IPR.app.geoCache(na.al).length);IPR.view2d.redraw();}
+        if(OBJ_DEF[dragging.obj.type]&&OBJ_DEF[dragging.obj.type].snap===false){
+          dragging.obj.x=w.x;dragging.obj.y=w.y;IPR.view2d.redraw();
+        }else{
+          var na=nearestAlignment(w.x,w.y,1e9);
+          if(na){dragging.obj.alignmentId=na.al.id;dragging.obj.sta=IPR.clamp(na.sta,0,IPR.app.geoCache(na.al).length);IPR.view2d.redraw();}
+        }
       }
     }else if((D.mode==='draw'||D.mode==='edit'||D.mode==='place')&&w){IPR.view2d.redraw();}
   });
@@ -228,18 +282,7 @@ D.initPlan=function(){
       var na=nearestAlignment(w.x,w.y,24);
       if(na){D.selAlign=na.al.id;D.selPI=-1;hidePanels();status('Editing "'+na.al.name+'".');IPR.view2d.redraw();}
     }else if(D.mode==='place'){
-      var na2=nearestAlignment(w.x,w.y,60);
-      if(!na2){status('Click closer to a road to place the '+D.placeType+'.');return;}
-      pushUndo();
-      var al=na2.al,geo=IPR.app.geoCache(al);
-      var obj={id:IPR.uid('ob'),type:D.placeType,alignmentId:al.id,sta:IPR.clamp(na2.sta,0,geo.length),offset:0,
-        name:OBJ_DEF[D.placeType].label+' '+(objects().filter(function(o){return o.type===D.placeType;}).length+1)};
-      if(obj.type==='bridge'){obj.span=30;obj.width=12;}
-      if(obj.type==='culvert'){obj.size='2x2';}
-      objects().push(obj);
-      D.selObj=obj.id;
-      status(obj.name+' placed at '+IPR.fmtSta(obj.sta)+' on "'+al.name+'". Drag to move it.');
-      IPR.view2d.redraw();
+      placeObject(D.placeType,w.x,w.y);
     }
   });
 
@@ -256,7 +299,7 @@ D.initPlan=function(){
     if(D.mode==='edit'||D.mode==='place'){
       var h=hitPI(w.x,w.y),o=hitObj(w.x,w.y);
       if(D.mode==='edit'&&h){tDrag={kind:'pi',al:h.al,idx:h.idx};D._draggingHandle=true;_dragBase=snapshot();D.selAlign=h.al.id;D.selPI=h.idx;e.preventDefault();}
-      else if(o){tDrag={kind:'obj',obj:o};D._draggingHandle=true;_dragBase=snapshot();D.selObj=o.id;e.preventDefault();}
+      else if(o){tDrag={kind:'obj',obj:o};D._lastDragObj=o;D._draggingHandle=true;_dragBase=snapshot();D.selObj=o.id;e.preventDefault();}
     }
   },{capture:true,passive:false});
   cv.addEventListener('touchmove',function(e){
@@ -264,6 +307,7 @@ D.initPlan=function(){
     if(tDrag&&e.touches.length===1){
       var w=planWorld(e);if(!w)return;
       if(tDrag.kind==='pi'){var pi=tDrag.al.pis[tDrag.idx];var s=snapPt({x:w.x,y:w.y});pi.x=s.x;pi.y=s.y;IPR.app.bumpCache(tDrag.al);}
+      else if(OBJ_DEF[tDrag.obj.type]&&OBJ_DEF[tDrag.obj.type].snap===false){tDrag.obj.x=w.x;tDrag.obj.y=w.y;}
       else{var na=nearestAlignment(w.x,w.y,1e9);if(na){tDrag.obj.alignmentId=na.al.id;tDrag.obj.sta=IPR.clamp(na.sta,0,IPR.app.geoCache(na.al).length);}}
       IPR.view2d.redraw();e.preventDefault();
     }
@@ -294,26 +338,46 @@ D.initPlan=function(){
     }else if(D.mode==='place'){
       var o2=hitObj(w.x,w.y);
       if(o2){D.selObj=o2.id;showObjPanel(o2,t.clientX,t.clientY);IPR.view2d.redraw();return;}
-      var na2=nearestAlignment(w.x,w.y,80);
-      if(!na2){status('Tap closer to a road to place the '+D.placeType+'.');return;}
-      pushUndo();
-      var al=na2.al,geo=IPR.app.geoCache(al);
-      var obj={id:IPR.uid('ob'),type:D.placeType,alignmentId:al.id,sta:IPR.clamp(na2.sta,0,geo.length),offset:0,
-        name:OBJ_DEF[D.placeType].label+' '+(objects().filter(function(o){return o.type===D.placeType;}).length+1)};
-      if(obj.type==='bridge'){obj.span=30;obj.width=12;}
-      if(obj.type==='culvert'){obj.size='2x2';}
-      objects().push(obj);D.selObj=obj.id;
-      status(obj.name+' placed at '+IPR.fmtSta(obj.sta)+'.');
-      IPR.view2d.redraw();
+      placeObject(D.placeType,w.x,w.y);
     }
   },{passive:true});
+
+function placeObject(type,wx,wy){
+  var def=OBJ_DEF[type];
+  var num=objects().filter(function(o){return o.type===type;}).length+1;
+  if(def.snap===false){
+    pushUndo();
+    var obj={id:IPR.uid('ob'),type:type,x:wx,y:wy,name:def.label+' '+num};
+    if(type==='roundabout'){obj.icd=40;obj.circW=8;}
+    if(type==='intersection'){obj.cornerR=12;}
+    objects().push(obj);
+    regenObjGeometry(obj);
+    D.selObj=obj.id;
+    status(obj.name+' placed with its geometry. Drag to move, click for settings.');
+    IPR.view2d.redraw();
+    return;
+  }
+  var na=nearestAlignment(wx,wy,80);
+  if(!na){status('Click closer to a road to place the '+type+'.');return;}
+  pushUndo();
+  var al=na.al,geo=IPR.app.geoCache(al);
+  var o2={id:IPR.uid('ob'),type:type,alignmentId:al.id,sta:IPR.clamp(na.sta,0,geo.length),offset:0,name:def.label+' '+num};
+  if(type==='bridge'){o2.span=30;o2.width=12;}
+  if(type==='culvert'){o2.size='2x2';}
+  objects().push(o2);D.selObj=o2.id;
+  status(o2.name+' placed at '+IPR.fmtSta(o2.sta)+' on "'+al.name+'". Drag to move it.');
+  IPR.view2d.redraw();
+}
 };
 
 /* deferred undo mark for drags: we snapshot at drag end only if something changed */
 var _dragBase=null;
 function pushUndoMark(kind){
-  /* simple approach: push the pre-drag state captured at drag start */
-  if(_dragBase){undoStack.push(_dragBase);if(undoStack.length>60)undoStack.shift();redoStack.length=0;undoUi();_dragBase=null;}
+  if(_dragBase){
+    var obj=(kind==='obj'||(dragging&&dragging.kind==='obj'))?D._lastDragObj:null;
+    undoStack.push(_dragBase);if(undoStack.length>60)undoStack.shift();redoStack.length=0;undoUi();_dragBase=null;
+    if(obj&&OBJ_DEF[obj.type]&&OBJ_DEF[obj.type].snap===false){regenObjGeometry(obj);IPR.view2d.redraw();}
+  }
 }
 
 /* capture pre-drag state on handle grab */
@@ -484,17 +548,20 @@ function showObjPanel(o,cx,cy){
   var el=panel('obj-panel');
   var def=OBJ_DEF[o.type]||{label:o.type};
   var extra='';
-  if(o.type==='bridge')extra=numRow('Span (m)','span',o.span||30,5)+numRow('Width (m)','width',o.width||12,1);
+  if(o.type==='bridge')extra=numRow('Total length (m)','span',o.span||30,5)+numRow('Width (m)','width',o.width||12,1);
   if(o.type==='culvert')extra='<label>Barrel size</label><select data-k="size">'+['1x1','1.5x1.5','2x2','3x2','3x3'].map(function(s){return '<option'+(s===o.size?' selected':'')+'>'+s+'</option>';}).join('')+'</select>';
-  extra+=numRow('Side offset (m, + right)','offset',o.offset||0,0.5);
+  if(o.type==='roundabout')extra=numRow('Inscribed circle Ø (m)','icd',o.icd||40,2)+numRow('Circulatory width (m)','circW',o.circW||8,1);
+  if(o.type==='intersection')extra=numRow('Corner radius (m)','cornerR',o.cornerR||12,1);
+  if(o.x==null)extra+=numRow('Side offset (m, + right)','offset',o.offset||0,0.5);
   el.innerHTML='<div class="sp-head" style="color:'+def.color+'">'+def.label+' <button class="sp-x">✕</button></div>'+
     '<div class="sp-body"><label>Name</label><input data-k="name" type="text" value="'+(o.name||'')+'">'+extra+
-    '<div class="sp-note">Station '+IPR.fmtSta(o.sta)+' · drag it along the road to move</div>'+
+    (o.x==null?'<div class="sp-note">Station '+IPR.fmtSta(o.sta)+' · drag it along the road to move</div>':'<div class="sp-note">Drag it to move · the geometry follows</div>')+
     '<div class="sp-actions"><button class="sp-del">Delete</button></div></div>';
   placePanel(el,cx,cy);
   el.querySelector('.sp-x').onclick=function(){hidePanels();D.selObj=null;IPR.view2d.redraw();};
   el.querySelector('.sp-del').onclick=function(){
     pushUndo();var arr=objects();var i=arr.findIndex(function(x){return x.id===o.id;});if(i>=0)arr.splice(i,1);
+    P().featureLines=P().featureLines.filter(function(fl){return fl.ownerId!==o.id;});
     hidePanels();D.selObj=null;IPR.view2d.redraw();status('Deleted.');
   };
   el.querySelectorAll('input,select').forEach(function(inp){
@@ -504,6 +571,7 @@ function showObjPanel(o,cx,cy){
       if(k==='name')o.name=inp.value;
       else if(k==='size')o.size=inp.value;
       else o[k]=+inp.value||0;
+      if(o.x!=null)regenObjGeometry(o);
       IPR.view2d.redraw();
     };
   });
@@ -542,14 +610,13 @@ D.drawPlanOverlay=function(ctx,X,Y,scale){
   }
   /* placed objects */
   objects().forEach(function(o){
-    var al=IPR.byId(p.alignments,o.alignmentId);if(!al)return;
-    var geo=IPR.app.geoCache(al);if(!geo.length)return;
-    var q=IPR.geom.staOff(geo,o.sta,o.offset||0);if(!q)return;
+    var q=objPos(o);if(!q)return;
     var def=OBJ_DEF[o.type]||{color:'#fff'};
     var x=X(q.x),y=Y(q.y);
     ctx.strokeStyle=def.color;ctx.fillStyle=def.color;ctx.lineWidth=2;
     if(o.type==='bridge'){
-      var t=IPR.geom.pointAt(geo,o.sta);
+      var bal=IPR.byId(p.alignments,o.alignmentId);if(!bal)return;
+      var t=IPR.geom.pointAt(IPR.app.geoCache(bal),o.sta);
       var dx=Math.cos(t.dir),dy=Math.sin(t.dir),half=(o.span||30)/2*scale;
       ctx.beginPath();ctx.moveTo(x-dx*half,y+dy*half);ctx.lineTo(x+dx*half,y-dy*half);ctx.stroke();
       ctx.beginPath();ctx.moveTo(x-dx*half,y+dy*half);ctx.lineTo(x-dx*half+dy*6,y+dy*half+dx*6);ctx.moveTo(x+dx*half,y-dy*half);ctx.lineTo(x+dx*half+dy*6,y-dy*half+dx*6);ctx.stroke();
@@ -557,7 +624,8 @@ D.drawPlanOverlay=function(ctx,X,Y,scale){
       ctx.strokeRect(x-5,y-5,10,10);
       ctx.beginPath();ctx.moveTo(x-5,y);ctx.lineTo(x+5,y);ctx.stroke();
     }else if(o.type==='roundabout'){
-      ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.stroke();
+      var rr=Math.max(10,((o.icd||40)/2)*scale);
+      ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke();
       ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill();
     }else{ /* intersection */
       ctx.beginPath();ctx.moveTo(x-7,y-7);ctx.lineTo(x+7,y+7);ctx.moveTo(x-7,y+7);ctx.lineTo(x+7,y-7);ctx.stroke();
@@ -569,12 +637,18 @@ D.drawPlanOverlay=function(ctx,X,Y,scale){
   });
   /* place-mode preview */
   if(D.mode==='place'&&D.cursor){
-    var na=nearestAlignment(D.cursor.x,D.cursor.y,60);
-    if(na){
-      var q=IPR.geom.pointAt(IPR.app.geoCache(na.al),na.sta);
-      ctx.strokeStyle=OBJ_DEF[D.placeType].color;ctx.setLineDash([4,4]);
-      ctx.beginPath();ctx.arc(X(q.x),Y(q.y),12,0,7);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle=OBJ_DEF[D.placeType].color;ctx.setLineDash([4,4]);
+    if(OBJ_DEF[D.placeType].snap===false){
+      var pr=D.placeType==='roundabout'?Math.max(12,20*scale):14;
+      ctx.beginPath();ctx.arc(X(D.cursor.x),Y(D.cursor.y),pr,0,7);ctx.stroke();
+    }else{
+      var na=nearestAlignment(D.cursor.x,D.cursor.y,60);
+      if(na){
+        var q=IPR.geom.pointAt(IPR.app.geoCache(na.al),na.sta);
+        ctx.beginPath();ctx.arc(X(q.x),Y(q.y),12,0,7);ctx.stroke();
+      }
     }
+    ctx.setLineDash([]);
   }
 };
 
