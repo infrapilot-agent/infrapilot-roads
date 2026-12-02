@@ -235,3 +235,54 @@ run:function(v,p){
     exports:pts.length?[{name:'R29-cogo.csv',data:IO.pointsCSV(pts),mime:'text/csv'}]:[]};
 }});
 })(IPR);
+
+/* R36 Edit typical section: change lanes, shoulders and layers of an existing corridor, with a live drawing */
+T({id:'R36',tab:'corridor',name:'Edit typical section',
+desc:'Change the cross section of an existing corridor: lane widths, shoulders, pavement layers. The drawing updates with your numbers.',
+inputs:[
+  {key:'cor',label:'Corridor',type:'corridors'},
+  {key:'laneW',label:'Lane width (m)',type:'number',value:3.65,step:0.05},
+  {key:'lanesL',label:'Lanes left',type:'number',value:1},
+  {key:'lanesR',label:'Lanes right',type:'number',value:1},
+  {key:'shL',label:'Shoulder left (m)',type:'number',value:1.5,step:0.25},
+  {key:'shR',label:'Shoulder right (m)',type:'number',value:1.5,step:0.25},
+  {key:'t1',label:'Surface layer (mm)',type:'number',value:60},
+  {key:'t2',label:'Base layer (mm)',type:'number',value:150},
+  {key:'t3',label:'Subbase (mm)',type:'number',value:200}],
+run:function(v,p){
+  var cor=IPR.byId(p.corridors,v.cor);if(!cor)throw new Error('Pick a corridor');
+  var asm=IPR.byId(p.assemblies,cor.assemblyId);
+  if(!asm){asm={id:IPR.uid('as'),name:'Typical',layers:[],lanes:{left:[],right:[]}};p.assemblies.push(asm);cor.assemblyId=asm.id;}
+  asm.name='Typical '+v.laneW+'m x'+(+v.lanesL+ +v.lanesR);
+  asm.layers=[{name:'Surface',thickness:+v.t1/1000},{name:'Base',thickness:+v.t2/1000},{name:'Subbase',thickness:+v.t3/1000}].filter(function(l){return l.thickness>0;});
+  asm.lanes={left:[],right:[]};
+  for(var i=0;i<+v.lanesL;i++)asm.lanes.left.push({w:+v.laneW,slope:-0.02,code:'Lane_L'+(i+1)});
+  for(var j=0;j<+v.lanesR;j++)asm.lanes.right.push({w:+v.laneW,slope:-0.02,code:'Lane_R'+(j+1)});
+  if(+v.shL>0)asm.lanes.left.push({w:+v.shL,slope:-0.04,code:'Shldr_L'});
+  if(+v.shR>0)asm.lanes.right.push({w:+v.shR,slope:-0.04,code:'Shldr_R'});
+  /* section drawing */
+  var shapes=[],texts=[],off=0,z=0,pts=[{off:0,z:0}];
+  var half=[];
+  ['left','right'].forEach(function(side){
+    var o=0,zz=0;
+    asm.lanes[side].forEach(function(ln){
+      var o2=o+ln.w,z2=zz+ln.slope*ln.w;
+      var pts=(side==='left')?[[-o2,z2],[-o,zz]]:[[o,zz],[o2,z2]];
+      shapes.push({pts:pts,close:false,stroke:'#FFB703',w:2});
+      texts.push({x:(side==='left'?-1:1)*(o+o2)/2,y:(zz+z2)/2+0.35,t:ln.code.replace('_',' ')+' '+ln.w+'m',color:'#e8eefb'});
+      o=o2;zz=z2;
+    });
+    half.push({w:o});
+  });
+  var W=Math.max(half[0].w,half[1].w),zc=-0.2,zTop=Math.min(0,-0.2);
+  asm.layers.forEach(function(l,li){
+    shapes.push({pts:[[-W,zc],[W,zc],[W,zc-l.thickness],[-W,zc-l.thickness]],fill:true,stroke:'#9db3d6'});
+    texts.push({x:W+0.3,y:zc-l.thickness/2,t:l.name+' '+(l.thickness*1000).toFixed(0)+'mm',align:'left',color:'#9db3d6'});
+    zc-=l.thickness;
+  });
+  IPR.view2d.redraw();
+  return {rows:[IPR.finding('PASS','Typical section','"'+cor.name+'" now uses '+asm.name+' ('+(half[0].w+half[1].w).toFixed(2)+' m wide, '+asm.layers.length+' layers)','')],
+    summary:{Width:IPR.fmt(half[0].w+half[1].w,2)+' m',Layers:asm.layers.length},
+    charts:[{kind:'sketch',title:'Typical section (not to scale)',shapes:shapes,texts:texts,h:220}],
+    exports:[{name:'R36-typical-section.svg',data:IPR.charts.svg({shapes:shapes,texts:texts}),mime:'image/svg+xml'}]};
+}});
