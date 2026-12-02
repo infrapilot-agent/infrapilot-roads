@@ -105,12 +105,49 @@ UI.listOptions=function(kind){
   return (map[kind]||[]).map(function(o){return {value:o.id,label:o.name};});
 };
 
+
+/* ---------- caveats on structural / hydraulic results ---------- */
+UI.CAVEATS={
+ S01:'Rational method with Kirpich time of concentration and a user IDF curve. Suitable for small catchments (about 200 ha or less).',
+ S02:'Inlet control uses approximate FHWA HDS-5 coefficients (not the full nomographs); outlet control uses Ke 0.4 and full-flow friction. Wall and slab thickness and steel quantity are rules of thumb, not a structural design. No scour, buoyancy or settlement check.',
+ S03:'Manning full-flow capacity with approximate HDS-5 inlet-control form for concrete pipe with headwall. No outlet-control, scour or structural (pipe class) check.',
+ S04:'Layout and quantities from typical depth ratios and rules of thumb, accurate to about +/-20%. Not a structural design. No seismic, bearing, joint or foundation design.',
+ S05:'Simple span, interior girder only. HL-93 with impact 1.33, distribution factors with the Kg term set to 1.0, prestress area at 0.9 x 0.85 depth lever arm. Not a section analysis: no losses, shear design, stresses or fatigue.',
+ S06:'Rankine active pressure, level backfill, no seismic or water pressure, base friction at 2/3 phi, passive pressure at 50%. Stem and base reinforcement not designed. Global slope stability not checked.',
+ S14:'CSU pier-scour equation with simplified K2 and K3, rough contraction scour allowance, simple afflux estimate. HEC-18 and a hydraulic model are needed for final foundation levels.',
+ S15:'Rational method with inlet time and Manning full-flow pipe capacity. No hydraulic grade line, inlet capacity, cover or structure losses.',
+ S16:'Terzaghi/Meyerhof-type bearing, alpha/beta pile methods with simplified factors. Needs site investigation data, settlement and group checks.'
+};
+UI.CAVEAT_HEAD='PRELIMINARY SCREENING ONLY. Check against the governing code and have a licensed engineer verify before use in design or construction.';
+function stampExport(ex,id){
+  var note=UI.CAVEAT_HEAD+' Assumptions: '+UI.CAVEATS[id];
+  if(typeof ex.data!=='string')return ex;
+  var d=ex.data;
+  if(/svg/.test(ex.mime||'')){
+    var m=d.match(/height="(\d+)"/);var h=m?+m[1]:300;
+    var esc=function(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');};
+    var words=note.split(' '),lines=[],cur='';words.forEach(function(w){if((cur+' '+w).length>110){lines.push(cur);cur=w;}else cur=cur?cur+' '+w:w;});lines.push(cur);
+    var ext=14*lines.length+14;
+    d=d.replace(/height="\d+"/,'height="'+(h+ext)+'"').replace(/viewBox="0 0 (\d+) \d+"/,function(a,w){return 'viewBox="0 0 '+w+' '+(h+ext)+'"';});
+    d=d.replace('</svg>',lines.map(function(l,i){return '<text x="8" y="'+(h+16+i*14)+'" font-size="10" font-family="sans-serif" fill="#a00">'+esc(l)+'</text>';}).join('')+'</svg>');
+  }else if(/csv/.test(ex.mime||'')){
+    d=d+'\n"'+note.replace(/"/g,'""')+'"\n';
+  }
+  return {name:ex.name,data:d,mime:ex.mime};
+}
+
 /* ---------- results ---------- */
 UI.showResult=function(res){
   IPR.app.lastResult=res;
   (IPR.app.results=IPR.app.results||[]).push(res);
   var body=document.getElementById('results-body');body.innerHTML='';
   document.getElementById('results-count').textContent=res.toolId+' · '+(res.rows?res.rows.length:0)+' rows';
+  if(UI.CAVEATS[res.toolId]){
+    var cb=document.createElement('div');cb.className='caveat';
+    cb.innerHTML='<b>Preliminary screening, check against the governing code.</b> '+UI.CAVEATS[res.toolId];
+    body.appendChild(cb);
+    if(res.exports)res.exports=res.exports.map(function(ex){return stampExport(ex,res.toolId);});
+  }
   if(res.summary){
     var kv=document.createElement('div');kv.className='kv';
     for(var k in res.summary){kv.innerHTML+='<b>'+k+'</b><span>'+res.summary[k]+'</span>';}
