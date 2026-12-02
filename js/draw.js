@@ -56,7 +56,7 @@ D.setMode=function(m,arg){
   else if(m==='place'){D.placeType=arg||D.placeType;hint('Click near the road to place a '+D.placeType+'. Drag it to move, click it for settings, Delete to remove.');}
   else hint('');
   document.querySelectorAll('#draw-bar button[data-mode]').forEach(function(b){
-    b.classList.toggle('active',b.dataset.mode===m||(m==='place'&&b.dataset.mode==='place'));
+    b.classList.toggle('active',b.dataset.mode===m&&(m!=='place'||b.dataset.type===D.placeType));
   });
   IPR.view2d.redraw();
 };
@@ -582,11 +582,11 @@ D.drawPlanOverlay=function(ctx,X,Y,scale){
   var p=P();
   /* draft rubber-band */
   if(D.mode==='draw'&&D.draft&&D.draft.pis.length){
-    ctx.strokeStyle='#34d399';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();
+    ctx.strokeStyle=IPR.theme.good;ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();
     D.draft.pis.forEach(function(q,i){if(i===0)ctx.moveTo(X(q.x),Y(q.y));else ctx.lineTo(X(q.x),Y(q.y));});
     if(D.cursor)ctx.lineTo(X(D.cursor.x),Y(D.cursor.y));
     ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle='#34d399';
+    ctx.fillStyle=IPR.theme.good;
     D.draft.pis.forEach(function(q){ctx.beginPath();ctx.arc(X(q.x),Y(q.y),4,0,7);ctx.fill();});
   }
   /* edit handles */
@@ -594,13 +594,13 @@ D.drawPlanOverlay=function(ctx,X,Y,scale){
     var al=IPR.byId(p.alignments,D.selAlign)||p.alignments[0];
     if(al){
       al.pis.forEach(function(pi,i){
-        ctx.fillStyle=(i===D.selPI)?'#FFB703':'#e8eefb';
-        ctx.strokeStyle='#0B1F3A';
+        ctx.fillStyle=(i===D.selPI)?IPR.theme.accent:IPR.theme.ink;
+        ctx.strokeStyle=IPR.theme.halo;
         var x=X(pi.x),y=Y(pi.y);
         ctx.fillRect(x-5,y-5,10,10);ctx.strokeRect(x-5,y-5,10,10);
-        if(i===D.selPI&&(pi.r||0)>0){ctx.fillStyle='#9db3d6';ctx.font='10px Segoe UI';ctx.fillText('R='+pi.r,x+8,y-8);}
+        if(i===D.selPI&&(pi.r||0)>0){ctx.fillStyle=IPR.theme.dim;ctx.font='10px Segoe UI';ctx.fillText('R='+pi.r,x+8,y-8);}
       });
-      ctx.fillStyle='#34d399';ctx.font='bold 14px Segoe UI';ctx.textAlign='center';
+      ctx.fillStyle=IPR.theme.good;ctx.font='bold 14px Segoe UI';ctx.textAlign='center';
       for(var i=0;i<al.pis.length-1;i++){
         var mx=(al.pis[i].x+al.pis[i+1].x)/2,my=(al.pis[i].y+al.pis[i+1].y)/2;
         ctx.fillText('+',X(mx),Y(my)+5);
@@ -631,7 +631,7 @@ D.drawPlanOverlay=function(ctx,X,Y,scale){
       ctx.beginPath();ctx.moveTo(x-7,y-7);ctx.lineTo(x+7,y+7);ctx.moveTo(x-7,y+7);ctx.lineTo(x+7,y-7);ctx.stroke();
     }
     ctx.font='10px Segoe UI';
-    if(D.selObj===o.id){ctx.strokeStyle='#FFB703';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,15,0,7);ctx.stroke();}
+    if(D.selObj===o.id){ctx.strokeStyle=IPR.theme.accent;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,15,0,7);ctx.stroke();}
     ctx.fillText(o.name||def.label,x+12,y-8);
     ctx.lineWidth=1;
   });
@@ -657,9 +657,9 @@ D.drawProfileOverlay=function(ctx,m){
   var ap=activeProfile();if(!ap||!ap.pf)return;
   ap.pf.pvis.forEach(function(q,i){
     var x=m.px(q.sta),y=m.py(q.elev);
-    ctx.fillStyle=(i===D.selPVI)?'#FFB703':'#e8eefb';ctx.strokeStyle='#0B1F3A';
+    ctx.fillStyle=(i===D.selPVI)?IPR.theme.accent:IPR.theme.ink;ctx.strokeStyle=IPR.theme.halo;
     ctx.fillRect(x-5,y-5,10,10);ctx.strokeRect(x-5,y-5,10,10);
-    if(i===D.selPVI&&(q.l||0)>0){ctx.fillStyle='#9db3d6';ctx.font='10px Segoe UI';ctx.fillText('L='+q.l,x+8,y-8);}
+    if(i===D.selPVI&&(q.l||0)>0){ctx.fillStyle=IPR.theme.dim;ctx.font='10px Segoe UI';ctx.fillText('L='+q.l,x+8,y-8);}
   });
 };
 
@@ -667,20 +667,33 @@ D.drawProfileOverlay=function(ctx,m){
 D.buildBar=function(){
   var host=document.getElementById('workspace');
   var bar=document.createElement('div');bar.id='draw-bar';
+  function ic(p){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';}
+  var I={
+   draw:ic('<path d="M3 20l5-1 11-11-4-4L4 15z"/><path d="M13 6l4 4"/>'),
+   edit:ic('<circle cx="5" cy="18" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="15" r="2"/><path d="M6.5 16.5L10.5 7.5M13.5 7l4.5 6.5"/>'),
+   prof:ic('<path d="M3 20V4M3 20h18"/><path d="M6 15l4-5 4 3 5-7"/>'),
+   culvert:ic('<rect x="3" y="8" width="18" height="10" rx="1"/><rect x="7" y="11" width="10" height="7"/>'),
+   bridge:ic('<path d="M2 9h20M4 9v9M20 9v9M4 18c3-6 13-6 16 0"/>'),
+   inter:ic('<path d="M12 2v20M2 12h20"/>'),
+   round:ic('<circle cx="12" cy="12" r="5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
+   snap:ic('<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>'),
+   undo:ic('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
+   redo:ic('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),
+   done:ic('<path d="M5 12l5 5 9-10"/>')};
   bar.innerHTML=
-    '<button data-mode="draw" title="Draw a new road: click points on the plan, double-click to finish">Draw road</button>'+
-    '<button data-mode="edit" title="Edit the road: drag points, click a point for its curve, + adds a point">Edit road</button>'+
-    '<button data-mode="prof" title="Draw the road heights: switch to Profile view, click to add points">Edit profile</button>'+
-    '<span class="db-sep"></span>'+
-    '<button data-mode="place" data-type="culvert" title="Place a culvert on the road">Culvert</button>'+
-    '<button data-mode="place" data-type="bridge" title="Place a bridge on the road">Bridge</button>'+
-    '<button data-mode="place" data-type="intersection" title="Mark an intersection">Intersection</button>'+
-    '<button data-mode="place" data-type="roundabout" title="Mark a roundabout">Roundabout</button>'+
-    '<span class="db-sep"></span>'+
-    '<button id="db-snap" title="Snap new points to the grid">Snap</button>'+
-    '<button id="db-undo" title="Undo (Ctrl+Z)">↶ Undo</button>'+
-    '<button id="db-redo" title="Redo (Ctrl+Y)">↷ Redo</button>'+
-    '<button id="db-done" title="Back to pan/zoom">✖ Done</button>';
+    '<span class="db-grp-label">Road</span><div class="db-grp">'+
+    '<button data-mode="draw" title="Draw a new road: click points on the plan, double-click to finish">'+I.draw+'Draw road</button>'+
+    '<button data-mode="edit" title="Edit the road: drag points, click a point for its curve, + adds a point">'+I.edit+'Edit road</button>'+
+    '<button data-mode="prof" title="Draw the road heights: switch to Profile view, click to add points">'+I.prof+'Edit profile</button></div>'+
+    '<span class="db-grp-label">Place</span><div class="db-grp">'+
+    '<button data-mode="place" data-type="culvert" title="Place a culvert on the road">'+I.culvert+'Culvert</button>'+
+    '<button data-mode="place" data-type="bridge" title="Place a bridge on the road">'+I.bridge+'Bridge</button>'+
+    '<button data-mode="place" data-type="intersection" title="Place an intersection with real corner geometry">'+I.inter+'Intersection</button>'+
+    '<button data-mode="place" data-type="roundabout" title="Place a roundabout with real geometry">'+I.round+'Roundabout</button></div>'+
+    '<div class="db-grp"><button id="db-snap" title="Snap new points to the grid">'+I.snap+'Snap</button>'+
+    '<button id="db-undo" title="Undo (Ctrl+Z)">'+I.undo+'Undo</button>'+
+    '<button id="db-redo" title="Redo (Ctrl+Y)">'+I.redo+'Redo</button></div>'+
+    '<button id="db-done" title="Back to pan/zoom">'+I.done+'Done</button>';
   var vt=document.getElementById('view-tabs');
   vt.parentNode.insertBefore(bar,vt.nextSibling);
   bar.querySelectorAll('button[data-mode]').forEach(function(b){
