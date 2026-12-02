@@ -33,9 +33,12 @@ function drawPlan(){
   var X=function(x){return cv.width/2+(x-s.cx)*s.scale;};
   var Y=function(y){return cv.height/2-(y-s.cy)*s.scale;};
   V.X=X;V.Y=Y;V.scale=function(){return s.scale;};
+  V.invX=function(px){return s.cx+(px-cv.width/2)/s.scale;};
+  V.invY=function(py){return s.cy-(py-cv.height/2)/s.scale;};
   // grid
   ctx.strokeStyle='#12233f';
   var step=Math.pow(10,Math.ceil(Math.log10(80/s.scale)));
+  V.gridStep=function(){return step;};
   for(var gx=Math.floor((s.cx-cv.width/2/s.scale)/step)*step;gx<s.cx+cv.width/2/s.scale;gx+=step){ctx.beginPath();ctx.moveTo(X(gx),0);ctx.lineTo(X(gx),cv.height);ctx.stroke();}
   for(var gy=Math.floor((s.cy-cv.height/2/s.scale)/step)*step;gy<s.cy+cv.height/2/s.scale;gy+=step){ctx.beginPath();ctx.moveTo(0,Y(gy));ctx.lineTo(cv.width,Y(gy));ctx.stroke();}
   var p=IPR.app.project;
@@ -78,13 +81,16 @@ function drawPlan(){
     else if(o.kind==='text'){ctx.font=(o.size||11)+'px Segoe UI';ctx.fillText(o.text,X(o.x),Y(o.y));}
   });
   ctx.lineWidth=1;
+  if(IPR.draw&&IPR.draw.drawPlanOverlay)IPR.draw.drawPlanOverlay(ctx,X,Y,s.scale);
 }
 function drawProfile(){
   var cv=document.getElementById('cv-profile');
   if(cv.classList.contains('hidden'))return;
   cv.width=cv.clientWidth;cv.height=cv.clientHeight;
   var ctx=cv.getContext('2d');ctx.fillStyle='#081426';ctx.fillRect(0,0,cv.width,cv.height);
-  var al=IPR.app.project.alignments[0];if(!al){ctx.fillStyle='#9db3d6';ctx.fillText('No alignment yet.',20,30);return;}
+  V.profMap={valid:false};
+  var al=IPR.byId(IPR.app.project.alignments,(IPR.draw&&IPR.draw.selAlign))||IPR.app.project.alignments[0];
+  if(!al){ctx.fillStyle='#9db3d6';ctx.fillText('No road yet. Draw one first: Draw road on the plan.',20,30);return;}
   var geo=IPR.app.geoCache(al);
   var pf=IPR.app.project.profiles.find(function(x){return x.alignmentId===al.id;})||IPR.app.project.profiles[0];
   var pg=pf?IPR.app.pfCache(pf):null;
@@ -96,7 +102,17 @@ function drawProfile(){
     if(surf){var xy=IPR.geom.pointAt(geo,st);gpts.push([st,IPR.geom.elevOnSurface(surf,xy.x,xy.y)]);}
   }
   var xs=pts.map(function(p){return p[0];}),ys=pts.concat(gpts).filter(function(p){return p[1]!=null;}).map(function(p){return p[1];});
-  if(!ys.length){ctx.fillStyle='#9db3d6';ctx.fillText('No profile yet.',20,30);return;}
+  if(!ys.length){
+    ctx.fillStyle='#9db3d6';
+    ctx.fillText('No profile yet. Click Edit profile, then click on this view to add height points.',20,30);
+    V.profMap={valid:true,xmin:0,xmax:geo.length,ymin:0,ymax:100,
+      px:function(x){return 40+(x-0)/(geo.length||1)*(cv.width-60);},
+      py:function(y){return cv.height-30-(y-0)/(100)*(cv.height-60);},
+      staAt:function(x){return (x-40)/(cv.width-60)*(geo.length||1);},
+      elevAt:function(y){return (cv.height-30-y)/(cv.height-60)*100;}};
+    if(IPR.draw&&IPR.draw.drawProfileOverlay)IPR.draw.drawProfileOverlay(ctx,V.profMap);
+    return;
+  }
   var xmin=0,xmax=geo.length,ymin=Math.min.apply(null,ys)-2,ymax=Math.max.apply(null,ys)+2;
   var px=function(x){return 40+(x-xmin)/(xmax-xmin)*(cv.width-60);};
   var py=function(y){return cv.height-30-(y-ymin)/(ymax-ymin)*(cv.height-60);};
@@ -109,6 +125,11 @@ function drawProfile(){
   ctx.strokeStyle='#FFB703';ctx.lineWidth=2;ctx.beginPath();started=false;
   pts.forEach(function(p){if(p[1]==null){started=false;return;}if(!started){ctx.moveTo(px(p[0]),py(p[1]));started=true;}else ctx.lineTo(px(p[0]),py(p[1]));});
   ctx.stroke();ctx.lineWidth=1;
+  V.profMap={valid:true,xmin:xmin,xmax:xmax,ymin:ymin,ymax:ymax,
+    px:px,py:py,
+    staAt:function(x){return xmin+(x-40)/(cv.width-60)*(xmax-xmin);},
+    elevAt:function(y){return ymin+(cv.height-30-y)/(cv.height-60)*(ymax-ymin);}};
+  if(IPR.draw&&IPR.draw.drawProfileOverlay)IPR.draw.drawProfileOverlay(ctx,V.profMap);
 }
 function drawSection(){
   var cv=document.getElementById('cv-section');
@@ -147,7 +168,7 @@ V.init=function(){
   var drag=null;
   cv.addEventListener('mousedown',function(e){drag={x:e.clientX,y:e.clientY};});
   window.addEventListener('mousemove',function(e){
-    if(drag){var s=state.plan;s.cx-=(e.clientX-drag.x)/s.scale;s.cy+=(e.clientY-drag.y)/s.scale;drag={x:e.clientX,y:e.clientY};V.redraw();}
+    if(drag&&!(IPR.draw&&IPR.draw._draggingHandle)){var s=state.plan;s.cx-=(e.clientX-drag.x)/s.scale;s.cy+=(e.clientY-drag.y)/s.scale;drag={x:e.clientX,y:e.clientY};V.redraw();}
     var r=cv.getBoundingClientRect();
     if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
       var wx=state.plan.cx+(e.clientX-r.left-cv.width/2)/state.plan.scale;
@@ -168,7 +189,7 @@ V.init=function(){
     else if(e.touches.length===2)tp={d:tdist(e.touches)};
   },{passive:true});
   cv.addEventListener('touchmove',function(e){
-    if(!tp)return;e.preventDefault();var s=state.plan;
+    if(!tp||(IPR.draw&&IPR.draw._draggingHandle))return;e.preventDefault();var s=state.plan;
     if(e.touches.length===1&&!tp.d){s.cx-=(e.touches[0].clientX-tp.x)/s.scale;s.cy+=(e.touches[0].clientY-tp.y)/s.scale;tp.x=e.touches[0].clientX;tp.y=e.touches[0].clientY;V.redraw();}
     else if(e.touches.length===2){var d=tdist(e.touches);if(tp.d){s.scale=IPR.clamp(s.scale*d/tp.d,0.001,10000);V.redraw();}tp.d=d;}
   },{passive:false});
