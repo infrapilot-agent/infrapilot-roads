@@ -6,6 +6,7 @@ UI.tools=[]; // registry
 UI.register=function(tool){UI.tools.push(tool);};
 
 var TABS=[
+  {id:'start',name:'00 Start here'},
   {id:'planning',name:'01 Planning'},
   {id:'alignment',name:'02 Alignment'},
   {id:'profile',name:'03 Profile'},
@@ -135,6 +136,32 @@ function stampExport(ex,id){
   }
   return {name:ex.name,data:d,mime:ex.mime};
 }
+
+/* ---------- guided start ---------- */
+UI.showGuide=function(){
+  var old=document.getElementById('guide-overlay');if(old)old.remove();
+  var ov=document.createElement('div');ov.id='guide-overlay';
+  var steps=[
+    {t:'1. Draw your road',d:'Click points on the plan map. Double-click to finish. Drag points later to adjust.',fn:function(){goView('plan');IPR.draw.setMode('draw');}},
+    {t:'2. Set the heights',d:'Open the Profile view and click to place height points (up/down along the road).',fn:function(){goView('profile');IPR.draw.setMode('prof');}},
+    {t:'3. Build the road section',d:'Lanes, shoulders and pavement layers - the cross section of your road.',fn:function(){openToolById('R22');}},
+    {t:'4. Place structures',d:'Put culverts, bridges, intersections and roundabouts on the road with one click.',fn:function(){goView('plan');IPR.draw.setMode('place','culvert');}},
+    {t:'5. Check the design',d:'Run the automatic reviews. They flag what breaks the design standard and suggest fixes.',fn:function(){openToolById('R16');}}
+  ];
+  function goView(v){document.querySelector('#view-tabs button[data-view="'+v+'"]').click();}
+  function openToolById(id){var t=UI.tools.find(function(x){return x.id===id;});if(t){UI.showTab(t.tab);UI.openTool(t);document.body.classList.add('tool-open');}}
+  var html='<div class="guide-card"><div class="guide-head"><img src="assets/logo.svg" alt="InfraPilot"><b>Welcome to InfraPilot Roads</b><button class="sp-x" id="guide-x">\u2715</button></div>'+
+    '<div class="guide-sub">Five steps from an empty map to a checked road design:</div>';
+  steps.forEach(function(s,i){html+='<button class="guide-step" data-i="'+i+'"><b>'+s.t+'</b><span>'+s.d+'</span></button>';});
+  html+='<label class="guide-skip"><input type="checkbox" id="guide-noshow"> Don\u2019t show this again</label></div>';
+  ov.innerHTML=html;document.body.appendChild(ov);
+  document.getElementById('guide-x').onclick=function(){ov.remove();};
+  ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
+  document.getElementById('guide-noshow').onchange=function(){try{localStorage.setItem('infrapilot.noguide',this.checked?'1':'');}catch(e){}};
+  ov.querySelectorAll('.guide-step').forEach(function(b){
+    b.onclick=function(){ov.remove();steps[+b.dataset.i].fn();};
+  });
+};
 
 /* ---------- results ---------- */
 UI.showResult=function(res){
