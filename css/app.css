@@ -114,3 +114,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #tool-panel.collapsed>:not(h3){display:none}
 
 table.res td:first-child,table.res th:first-child{white-space:nowrap;word-break:normal}
+
+.caveat{border:1px solid var(--warn);background:rgba(251,191,36,.10);color:#fde9a8;border-radius:4px;padding:6px 8px;margin:4px 0 8px;font-size:12px}
+.caveat b{color:var(--warn)}
