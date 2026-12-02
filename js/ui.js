@@ -68,7 +68,7 @@ UI.openTool=function(tool){
     var el;
     if(inp.type==='select'||inp.type==='alignments'||inp.type==='profiles'||inp.type==='surfaces'||inp.type==='featureLines'||inp.type==='corridors'){
       el=document.createElement('select');
-      var opts=inp.options||UI.listOptions(inp.type);
+      var opts=inp.options||UI.listOptions(inp.type,inp.objFilter);
       if(inp.allowEmpty){var o0=document.createElement('option');o0.value='';o0.textContent='(none)';el.appendChild(o0);}
       opts.forEach(function(o){var op=document.createElement('option');op.value=o.value;op.textContent=o.label;el.appendChild(op);});
       if(inp.multi)el.multiple=true;
@@ -100,8 +100,15 @@ UI.openTool=function(tool){
   });
   form.appendChild(act);p.appendChild(form);
 };
-UI.listOptions=function(kind){
+UI.listOptions=function(kind,filter){
   var p=IPR.app.project;if(!p)return [];
+  if(kind==='objects'){
+    return (p.objects||[]).filter(function(o){return !filter||o.type===filter;}).map(function(o){
+      var lbl=o.name||o.type;
+      if(o.sta!=null){var al=IPR.byId(p.alignments,o.alignmentId);lbl+=' · '+(al?al.name:'')+' '+IPR.fmtSta(o.sta);}
+      return {value:o.id,label:lbl};
+    });
+  }
   var map={alignments:p.alignments,profiles:p.profiles,surfaces:p.surfaces,featureLines:p.featureLines,corridors:p.corridors};
   return (map[kind]||[]).map(function(o){return {value:o.id,label:o.name};});
 };
@@ -117,7 +124,10 @@ UI.CAVEATS={
  S06:'Rankine active pressure, level backfill, no seismic or water pressure, base friction at 2/3 phi, passive pressure at 50%. Stem and base reinforcement not designed. Global slope stability not checked.',
  S14:'CSU pier-scour equation with simplified K2 and K3, rough contraction scour allowance, simple afflux estimate. HEC-18 and a hydraulic model are needed for final foundation levels.',
  S15:'Rational method with inlet time and Manning full-flow pipe capacity. No hydraulic grade line, inlet capacity, cover or structure losses.',
- S16:'Terzaghi/Meyerhof-type bearing, alpha/beta pile methods with simplified factors. Needs site investigation data, settlement and group checks.'
+ S16:'Terzaghi/Meyerhof-type bearing, alpha/beta pile methods with simplified factors. Needs site investigation data, settlement and group checks.',
+ S18:'One-moment curvature magnification with cracked-section 0.7Ig, linear interaction between axial and flexural capacity points, no biaxial analysis, no shear or confinement design. Load factors LRFD 1.25/1.75 approx.',
+ S19:'Rankine active pressure, level backfill, no seismic or water, base friction tan(2phi/3), passive ignored. Stem steel from cantilever moment only; heel/toe, counterforts and pile foundations not designed. Global stability not checked.',
+ S20:'Closed-frame moments with approximate fixed-base coefficients, HL-93 lane load spread through fill at 1:1, impact reducing with depth, one-way strip method. Corner haunches, shear and crack control not checked.'
 };
 UI.CAVEAT_HEAD='PRELIMINARY SCREENING ONLY. Check against the governing code and have a licensed engineer verify before use in design or construction.';
 function stampExport(ex,id){
