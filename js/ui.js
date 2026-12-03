@@ -66,7 +66,7 @@ UI.openTool=function(tool){
     var row=document.createElement('div');row.className='frm-row';
     var lab=document.createElement('label');lab.textContent=inp.label;row.appendChild(lab);
     var el;
-    if(inp.type==='select'||inp.type==='alignments'||inp.type==='profiles'||inp.type==='surfaces'||inp.type==='featureLines'||inp.type==='corridors'){
+    if(inp.type==='select'||inp.type==='alignments'||inp.type==='profiles'||inp.type==='surfaces'||inp.type==='featureLines'||inp.type==='corridors'||inp.type==='objects'){
       el=document.createElement('select');
       var opts=inp.options||UI.listOptions(inp.type,inp.objFilter);
       if(inp.allowEmpty){var o0=document.createElement('option');o0.value='';o0.textContent='(none)';el.appendChild(o0);}
