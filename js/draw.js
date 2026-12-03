@@ -556,8 +556,13 @@ function showObjPanel(o,cx,cy){
   el.innerHTML='<div class="sp-head" style="color:'+def.color+'">'+def.label+' <button class="sp-x">✕</button></div>'+
     '<div class="sp-body"><label>Name</label><input data-k="name" type="text" value="'+(o.name||'')+'">'+extra+
     (o.x==null?'<div class="sp-note">Station '+IPR.fmtSta(o.sta)+' · drag it along the road to move</div>':'<div class="sp-note">Drag it to move · the geometry follows</div>')+
-    '<div class="sp-actions"><button class="sp-del">Delete</button></div></div>';
+    '<div class="sp-actions">'+(o.type==='intersection'?'<button class="sp-conv" title="Replace this intersection with a roundabout">Convert to roundabout</button>':'')+'<button class="sp-del">Delete</button></div></div>';
   placePanel(el,cx,cy);
+  var cvb=el.querySelector('.sp-conv');
+  if(cvb)cvb.onclick=function(){
+    try{var res=IPR.ops.convertToRoundabout(o.id,{icd:40,circW:8,entryR:25});hidePanels();IPR.ui.showResult(res);status('Converted to a roundabout. Undo brings the intersection back.');IPR.view2d.redraw();}
+    catch(e){status('Convert failed: '+e.message);alert('Convert failed: '+e.message);}
+  };
   el.querySelector('.sp-x').onclick=function(){hidePanels();D.selObj=null;IPR.view2d.redraw();};
   el.querySelector('.sp-del').onclick=function(){
     pushUndo();var arr=objects();var i=arr.findIndex(function(x){return x.id===o.id;});if(i>=0)arr.splice(i,1);
@@ -684,7 +689,8 @@ D.buildBar=function(){
     '<span class="db-grp-label">Road</span><div class="db-grp">'+
     '<button data-mode="draw" title="Draw a new road: click points on the plan, double-click to finish">'+I.draw+'Draw road</button>'+
     '<button data-mode="edit" title="Edit the road: drag points, click a point for its curve, + adds a point">'+I.edit+'Edit road</button>'+
-    '<button data-mode="prof" title="Draw the road heights: switch to Profile view, click to add points">'+I.prof+'Edit profile</button></div>'+
+    '<button data-mode="prof" title="Draw the road heights: switch to Profile view, click to add points">'+I.prof+'Edit profile</button>'+
+    '<button id="db-setgrade" title="Set one straight grade between two stations">'+I.prof+'Set grade</button></div>'+
     '<span class="db-grp-label">Place</span><div class="db-grp">'+
     '<button data-mode="place" data-type="culvert" title="Place a culvert on the road">'+I.culvert+'Culvert</button>'+
     '<button data-mode="place" data-type="bridge" title="Place a bridge on the road">'+I.bridge+'Bridge</button>'+
@@ -708,6 +714,10 @@ D.buildBar=function(){
       if(m==='place')D.setMode('place',b.dataset.type);else D.setMode(m);
     };
   });
+  document.getElementById('db-setgrade').onclick=function(){
+    document.querySelector('#view-tabs button[data-view="profile"]').click();
+    var t=IPR.ui.tools.find(function(x){return x.id==='R50';});if(t){IPR.ui.showTab(t.tab);IPR.ui.openTool(t);document.body.classList.add('tool-open');}
+  };
   document.getElementById('db-snap').onclick=function(){
     D.snap=!D.snap;this.classList.toggle('active',D.snap);
     status(D.snap?'Snap to grid on.':'Snap off.');
