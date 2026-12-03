@@ -234,10 +234,8 @@ run:function(v,p){
   return {rows:[IPR.finding(pts.length?'PASS':'WARN','COGO',pts.length?pts.length+' points at code "'+v.code+'", every '+(cor.freq||25)+' m':'No section point matched code "'+v.code+'" (check R22 codes)','')],
     exports:pts.length?[{name:'R29-cogo.csv',data:IO.pointsCSV(pts),mime:'text/csv'}]:[]};
 }});
-})(IPR);
-
-/* R36 Edit typical section: change lanes, shoulders and layers of an existing corridor, with a live drawing */
-T({id:'R36',tab:'corridor',name:'Edit typical section',
+/* R49 Edit typical section: change lanes, shoulders and layers of an existing corridor, with a live drawing */
+T({id:'R49',tab:'corridor',name:'Edit typical section',
 desc:'Change the cross section of an existing corridor: lane widths, shoulders, pavement layers. The drawing updates with your numbers.',
 inputs:[
   {key:'cor',label:'Corridor',type:'corridors'},
@@ -284,5 +282,6 @@ run:function(v,p){
   return {rows:[IPR.finding('PASS','Typical section','"'+cor.name+'" now uses '+asm.name+' ('+(half[0].w+half[1].w).toFixed(2)+' m wide, '+asm.layers.length+' layers)','')],
     summary:{Width:IPR.fmt(half[0].w+half[1].w,2)+' m',Layers:asm.layers.length},
     charts:[{kind:'sketch',title:'Typical section (not to scale)',shapes:shapes,texts:texts,h:220}],
-    exports:[{name:'R36-typical-section.svg',data:IPR.charts.svg({shapes:shapes,texts:texts}),mime:'image/svg+xml'}]};
+    exports:[{name:'R49-typical-section.svg',data:IPR.charts.svg({shapes:shapes,texts:texts}),mime:'image/svg+xml'}]};
 }});
+})(IPR);
