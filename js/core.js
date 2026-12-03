@@ -5,7 +5,7 @@ window.IPR = window.IPR || {};
 let _uid=1;
 IPR.uid=function(p){return (p||'id')+'-'+(_uid++);};
 IPR.fmt=function(n,d){if(n==null||isNaN(n))return'-';d=(d==null?2:d);return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});};
-IPR.fmtSta=function(sta,plus){if(sta==null||isNaN(sta))return'-';plus=(plus==null?3:plus);var km=Math.floor(sta/Math.pow(10,plus));var rest=sta-km*Math.pow(10,plus);return km+'+'+rest.toFixed(3).padStart(6+ (plus-3), '0');};
+IPR.fmtSta=function(sta,plus){if(sta==null||isNaN(sta))return'-';plus=(plus==null?3:plus);var km=Math.floor(sta/Math.pow(10,plus));var rest=sta-km*Math.pow(10,plus);return km+'+'+rest.toFixed(3).padStart(plus+4,'0');};
 IPR.deg=function(r){return r*180/Math.PI;};
 IPR.rad=function(d){return d*Math.PI/180;};
 IPR.clamp=function(v,a,b){return Math.max(a,Math.min(b,v));};
